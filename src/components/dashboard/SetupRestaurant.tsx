@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "convex/react";
+import { useMutation, useAction } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { Loader2, QrCode } from "lucide-react";
 export function SetupRestaurant() {
   const { user } = useAuth();
   const createRestaurant = useMutation(api.restaurants.create);
+  const notifyNewUser = useAction(api.restaurants.notifyAdminNewUser);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -36,6 +37,20 @@ export function SetupRestaurant() {
         description: description.trim() || undefined,
         ownerId: user._id,
       });
+
+      // Notify the reseller admin (snehbeta@gmail.com) that a new restaurant
+      // signed up. Non-blocking: if Resend isn't configured or the user has no
+      // email, signup still succeeds.
+      try {
+        await notifyNewUser({
+          restaurantName: name.trim(),
+          ownerName: user?.name || undefined,
+          ownerEmail: user?.email || undefined,
+          ownerId: user!._id,
+        });
+      } catch (err) {
+        console.error("Failed to send new-user notification:", err);
+      }
     } catch (err) {
       console.error("Failed to create restaurant:", err);
     } finally {
